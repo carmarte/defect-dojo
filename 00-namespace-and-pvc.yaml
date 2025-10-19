@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: defectdojo
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: defectdojo
+spec:
+  accessModes:
+    - ReadWriteOnce # Adecuado para una única instancia de Postgres
+  resources:
+    requests:
+      storage: 10Gi # Ajusta el tamaño según tus necesidades
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: defectdojo-media-pvc
+  namespace: defectdojo
+spec:
+  accessModes:
+    # Si planeas tener múltiples réplicas de uwsgi, necesitarás un StorageClass que soporte ReadWriteMany (ej. NFS, GlusterFS, CephFS).
+    # Para empezar, ReadWriteOnce es suficiente si solo tienes una réplica.
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi # Ajusta el tamaño según tus necesidades

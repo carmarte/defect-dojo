@@ -1,0 +1,119 @@
+# --- uWSGI Service (para que nginx pueda encontrarlo) ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uwsgi
+  namespace: defectdojo
+spec:
+  ports:
+    - name: uwsgi-port
+      port: 3031
+      targetPort: 3031
+  selector:
+    app: uwsgi
+---
+# --- uWSGI Deployment ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uwsgi
+  namespace: defectdojo
+spec:
+  replicas: 1 # Puedes escalar esto si tu PVC de media es ReadWriteMany
+  selector:
+    matchLabels:
+      app: uwsgi
+  template:
+    metadata:
+      labels:
+        app: uwsgi
+    spec:
+      containers:
+        - name: uwsgi
+          image: defectdojo-django:latest # Usamos la imagen local
+          imagePullPolicy: Never # No intentes descargarla nunca
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              /wait-for-it.sh postgres:5432 -t 60 -- /entrypoint-uwsgi.sh
+          ports:
+            - containerPort: 3031
+          envFrom:
+            - configMapRef:
+                name: defectdojo-config
+            - secretRef:
+                name: backend-secret
+          volumeMounts:
+            - name: media-storage
+              mountPath: /app/media
+      volumes:
+        - name: media-storage
+          persistentVolumeClaim:
+            claimName: defectdojo-media-pvc
+---
+# --- Celery Beat Deployment ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-beat
+  namespace: defectdojo
+spec:
+  replicas: 1 # Celery Beat DEBE tener solo una réplica
+  selector:
+    matchLabels:
+      app: celery-beat
+  template:
+    metadata:
+      labels:
+        app: celery-beat
+    spec:
+      containers:
+        - name: celery-beat
+          image: defectdojo-django:latest # Usamos la imagen local
+          imagePullPolicy: Never # No intentes descargarla nunca
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              /wait-for-it.sh postgres:5432 -t 60 -- /entrypoint-celery-beat.sh
+          envFrom:
+            - configMapRef:
+                name: defectdojo-config
+            - secretRef:
+                name: backend-secret
+---
+# --- Celery Worker Deployment ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker
+  namespace: defectdojo
+spec:
+  replicas: 1 # Puedes escalar los workers según la carga
+  selector:
+    matchLabels:
+      app: celery-worker
+  template:
+    metadata:
+      labels:
+        app: celery-worker
+    spec:
+      containers:
+        - name: celery-worker
+          image: defectdojo-django:latest # Usamos la imagen local
+          imagePullPolicy: Never # No intentes descargarla nunca
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              /wait-for-it.sh postgres:5432 -t 60 -- /entrypoint-celery-worker.sh
+          envFrom:
+            - configMapRef:
+                name: defectdojo-config
+            - secretRef:
+                name: backend-secret
+          volumeMounts:
+            - name: media-storage
+              mountPath: /app/media
+      volumes:
+        - name: media-storage
+          persistentVolumeClaim:
+            claimName: defectdojo-media-pvc

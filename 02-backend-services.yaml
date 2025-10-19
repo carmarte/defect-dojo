@@ -1,0 +1,75 @@
+# --- PostgreSQL ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: defectdojo
+spec:
+  ports:
+    - port: 5432
+  selector:
+    app: postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: defectdojo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18.0-alpine # O tu imagen del ACR: myacr.azurecr.io/defectdojo-postgres:latest
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+# --- Redis ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: defectdojo
+spec:
+  ports:
+    - port: 6379
+  selector:
+    app: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: defectdojo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.2.11-alpine # O tu imagen del ACR: myacr.azurecr.io/defectdojo-redis:latest
+          ports:
+            - containerPort: 6379

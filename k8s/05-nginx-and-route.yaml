@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+  namespace: defectdojo
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  selector:
+    app: nginx
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: defectdojo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: defectdojo-nginx:latest # Usamos la imagen local
+          imagePullPolicy: Never # No intentes descargarla nunca
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: defectdojo-config
+          volumeMounts:
+            - name: media-storage
+              mountPath: /usr/share/nginx/html/media
+      volumes:
+        - name: media-storage
+          persistentVolumeClaim:
+            claimName: defectdojo-media-pvc
+---
+# Reemplazamos la Route de OpenShift por un Ingress estándar de Kubernetes
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: defectdojo-ingress
+  namespace: defectdojo
+spec:
+  rules:
+  - host: "defectdojo.minikube.local" # Usaremos este host para acceder
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: nginx
+            port:
+              number: 8080
