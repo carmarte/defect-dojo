@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: defectdojo-initializer
+  namespace: defectdojo
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: initializer
+          image: defectdojo-django:latest # Usamos la imagen local
+          imagePullPolicy: Never # No intentes descargarla nunca
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              /wait-for-it.sh postgres:5432 -t 60 -- /entrypoint-initializer.sh
+          envFrom:
+            - configMapRef:
+                name: defectdojo-config
+            - secretRef:
+                name: backend-secret
+  backoffLimit: 4
